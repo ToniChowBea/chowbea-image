@@ -104,10 +104,10 @@ Ghostscript and LibreOffice are already in the API image. You still need to supp
 # Comprehensive preset testing (131 tests for all 41 presets)
 (cd api && uv run pytest tests/test_all_presets_comprehensive.py -v)
 
-# Exclude heavy LibreOffice tests (faster, ~2m 30s vs ~3m 14s)
+# Exclude heavy LibreOffice conversion tests
 (cd api && uv run pytest tests/test_all_presets_comprehensive.py -m "not heavy" -v)
 
-# Only heavy tests (Office document conversions)
+# Only heavy tests (DOCX → PDF via LibreOffice)
 (cd api && uv run pytest tests/test_all_presets_comprehensive.py -m heavy -v)
 
 # Test specific preset
@@ -118,7 +118,7 @@ Ghostscript and LibreOffice are already in the API image. You still need to supp
 - **On push/PR:** Runs all API and web tests with Ghostscript
 - **Daily (weekdays 9 AM UTC):** Production smoke test validates live API (`/health`, `/presets`, `/stats`), key web routes (including `/guides` and `/privacy`), sitemap, and an end-to-end fix job
 
-Heavy LibreOffice tests (13 Word/ODT cases) carry the `heavy` marker at collection time and are skipped when `soffice` is not on PATH, which is the case in CI. All 131 preset tests pass.
+The 2 heavy cases (a DOCX sent to a preset that takes PDF but not DOCX, so LibreOffice converts it) carry the `heavy` marker at collection time and are skipped when neither `soffice` nor `libreoffice` is on PATH, as in CI. Word/ODT files a preset accepts as-is are passed through and run everywhere. With LibreOffice installed all 131 run; without it, 129 run and the 2 heavy cases show as skipped.
 
 ## Usage counts
 
