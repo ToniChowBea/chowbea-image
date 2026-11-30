@@ -115,7 +115,7 @@ Tests run on every push and pull request:
 cd api && uv run pytest -q
 ```
 
-The comprehensive tests are included by default. Heavy LibreOffice tests are skipped when LibreOffice is not available (via `pytest.importorskip`).
+The comprehensive tests are included by default. The 2 heavy cases (DOCX → PDF conversion via LibreOffice) get the `heavy` marker at collection time and are skipped when neither `soffice` nor `libreoffice` is on PATH. Word/ODT files a preset accepts as-is are passed through and are not heavy.
 
 ### New Production Smoke Test
 
@@ -147,8 +147,7 @@ cd api && uv run pytest tests/test_presets.py -v
 ## Test Execution Time
 
 - Full suite (131 tests): ~3 minutes 14 seconds
-- Excluding heavy tests: ~2 minutes 30 seconds
-- Heavy tests only: ~44 seconds
+- Heavy tests are only the 2 LibreOffice conversion cases, so `-m "not heavy"` saves little time
 
 ## Coverage Summary
 

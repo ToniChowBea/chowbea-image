@@ -13,6 +13,7 @@ import pytest
 from pypdf import PdfWriter
 
 from app.services.fix import FixError, fix_files
+from app.services.office import libreoffice_available
 from app.services.presets import all_presets, get_preset
 
 
@@ -227,6 +228,11 @@ def _make_test_inputs(
     return inputs
 
 
+_needs_libreoffice = pytest.mark.skipif(
+    not libreoffice_available(), reason="LibreOffice (soffice/libreoffice) is not on PATH"
+)
+
+
 # Generate test parameters for all presets
 def _generate_preset_test_params():
     """Generate pytest parameters for all presets."""
@@ -246,17 +252,25 @@ def _generate_preset_test_params():
         if "pdf" in preset.accepted_types:
             test_cases.append(("pdf-single", "single-page PDF", False))
             test_cases.append(("pdf-multi", "multi-page PDF", False))
+        # Office inputs the preset accepts as-is are passed through (no LibreOffice).
+        # Only a DOCX sent to a preset without "docx" is converted to PDF: heavy.
         if "docx" in preset.accepted_types or "doc" in preset.accepted_types:
-            test_cases.append(("docx", "Word document", True))
+            test_cases.append(("docx", "Word document", "docx" not in preset.accepted_types))
         if "odt" in preset.accepted_types:
-            test_cases.append(("odt", "ODT document", True))
+            test_cases.append(("odt", "ODT document", False))
 
         # If preset doesn't accept any of the above, test that it rejects non-accepted formats
         if not test_cases:
             test_cases.append(("unsupported", "unsupported format test", False))
 
         for input_type, desc, is_heavy in test_cases:
-            params.append((preset.id, input_type, desc, is_heavy))
+            # Mark LibreOffice conversion cases at collection time so `-m heavy` /
+            # `-m "not heavy"` select them, and skip them when neither `soffice`
+            # nor `libreoffice` is on PATH.
+            marks = [pytest.mark.heavy, _needs_libreoffice] if is_heavy else []
+            params.append(
+                pytest.param(preset.id, input_type, desc, is_heavy, marks=marks)
+            )
 
     return params
 
@@ -267,18 +281,13 @@ def _generate_preset_test_params():
     ids=lambda val: str(val),
 )
 def test_preset_end_to_end(
-    preset_id: str, input_type: str, desc: str, is_heavy: bool, tmp_path: Path, request
+    preset_id: str, input_type: str, desc: str, is_heavy: bool, tmp_path: Path
 ):
     """Test that a preset can process its accepted input types and pass all rules.
     
     Tests marked as heavy (LibreOffice conversions) are skipped if LibreOffice is not available.
     Use pytest -m heavy to run only heavy tests, or pytest -m "not heavy" to skip them.
     """
-    if is_heavy:
-        pytest.importorskip("app.services.office")
-        # Apply the heavy marker dynamically for this test case
-        request.node.add_marker(pytest.mark.heavy)
-
     preset = get_preset(preset_id)
     assert preset is not None, f"Preset {preset_id} not found"
 
