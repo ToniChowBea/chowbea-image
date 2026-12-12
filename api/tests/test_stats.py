@@ -169,6 +169,21 @@ def test_stats_endpoint_empty_without_counter():
     assert response.json() == {"totals": {}, "days": []}
 
 
+
+def test_stats_endpoint_returns_zeros_when_snapshot_fails(tmp_path, caplog):
+    class BrokenCounter:
+        def snapshot(self, days):
+            raise RuntimeError("corrupt counter file")
+
+    app = FastAPI()
+    app.include_router(stats_router.router)
+    app.state.counter = BrokenCounter()
+    with caplog.at_level(logging.WARNING):
+        response = TestClient(app).get("/stats")
+    assert response.status_code == 200
+    assert response.json() == {"totals": {}, "days": []}
+    assert "Usage snapshot skipped" in caplog.text
+
 def test_lock_oserror_skips_write(tmp_path, monkeypatch, caplog):
     path = tmp_path / "stats.json"
     store = CounterStore(path)

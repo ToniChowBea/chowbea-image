@@ -93,3 +93,26 @@ def test_queue_board_reports_jobs_completed(registry, tmp_path):
     client = _make_client(registry, counter=counter)
     board = client.get("/queue").json()
     assert board["jobs_completed"] == 2
+
+
+def test_failed_job_status_and_download_surface_the_error(registry, tmp_path):
+    client = _make_client(registry)
+    job_id = _queue_job(registry, tmp_path)
+    record = registry.get(job_id)
+    record.status = JobStatus.failed
+    record.error = "Could not read this image."
+    status = client.get(f"/jobs/{job_id}").json()
+    assert status["status"] == "failed"
+    assert status["error"] == "Could not read this image."
+    response = client.get(f"/jobs/{job_id}/download")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Could not read this image."
+
+
+def test_download_done_without_result_is_409(registry, tmp_path):
+    client = _make_client(registry)
+    job_id = _queue_job(registry, tmp_path)
+    registry.get(job_id).status = JobStatus.done
+    response = client.get(f"/jobs/{job_id}/download")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "This job has not finished yet."
