@@ -60,6 +60,58 @@ def test_rotate_rejects_unknown_flip(client):
     _assert_rejected(client, resp, "Invalid flip.")
 
 
+def test_resize_rejects_invalid_mode(client):
+    resp = client.post("/img/resize", files=_png_file(), data={"mode": "stretch"})
+    _assert_rejected(client, resp, "Invalid resize mode.")
+
+
+@pytest.mark.parametrize("percent", [None, "0", "-1", "1001"])
+def test_resize_rejects_invalid_percent(client, percent):
+    data = {"mode": "percent"}
+    if percent is not None:
+        data["percent"] = percent
+    resp = client.post("/img/resize", files=_png_file(), data=data)
+    _assert_rejected(client, resp, "Percent must be between 0 and 1000.")
+
+
+def test_resize_rejects_unknown_preset(client):
+    resp = client.post("/img/resize", files=_png_file(), data={"mode": "preset", "preset": "999"})
+    _assert_rejected(client, resp, "Unknown size preset.")
+
+
+def test_resize_rejects_missing_width_and_height(client):
+    resp = client.post("/img/resize", files=_png_file(), data={"mode": "dimensions"})
+    _assert_rejected(client, resp, "A width or height is required.")
+
+
+@pytest.mark.parametrize("data", [{"width": "100"}, {"height": "80"}])
+def test_resize_rejects_unlocked_single_dimension(client, data):
+    resp = client.post(
+        "/img/resize",
+        files=_png_file(),
+        data={"mode": "dimensions", "lock_aspect": "false", **data},
+    )
+    _assert_rejected(client, resp, "Both width and height are required when aspect is unlocked.")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"mode": "dimensions", "width": "0"},  # zero width alone
+        {"mode": "dimensions", "height": "0"},  # zero height alone
+        {"mode": "dimensions", "width": "-10"},  # negative width
+        {"mode": "dimensions", "height": "-4"},  # negative height
+        {"mode": "dimensions", "width": "0", "height": "100"},  # zero paired with a valid height
+        {"mode": "dimensions", "width": "-5", "height": "100"},  # negative paired with a valid height
+        {"mode": "dimensions", "width": "100", "height": "0"},  # valid width paired with zero height
+        {"mode": "dimensions", "width": "100", "height": "-1", "lock_aspect": "false"},
+    ],
+)
+def test_resize_rejects_non_positive_dimensions(client, data):
+    resp = client.post("/img/resize", files=_png_file(), data=data)
+    _assert_rejected(client, resp, "Width and height must be positive.")
+
+
 def test_crop_rejects_unknown_mode(client):
     resp = client.post("/img/crop", files=_png_file(), data={"mode": "circle"})
     _assert_rejected(client, resp, "Invalid crop mode.")

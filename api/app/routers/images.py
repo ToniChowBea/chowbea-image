@@ -191,10 +191,14 @@ async def resize(request: Request, files: List[UploadFile] = File(...), mode: st
         raise HTTPException(status_code=400, detail="Percent must be between 0 and 1000.")
     if mode == "preset" and preset not in WIDTH_PRESETS:
         raise HTTPException(status_code=400, detail="Unknown size preset.")
-    if mode == "dimensions" and not (width or height):
-        raise HTTPException(status_code=400, detail="A width or height is required.")
-    if mode == "dimensions" and not lock_aspect and not (width and height):
-        raise HTTPException(status_code=400, detail="Both width and height are required when aspect is unlocked.")
+    if mode == "dimensions":
+        # Reject zero or negative sizes before the job is queued.
+        if (width is not None and width <= 0) or (height is not None and height <= 0):
+            raise HTTPException(status_code=400, detail="Width and height must be positive.")
+        if width is None and height is None:
+            raise HTTPException(status_code=400, detail="A width or height is required.")
+        if not lock_aspect and (width is None or height is None):
+            raise HTTPException(status_code=400, detail="Both width and height are required when aspect is unlocked.")
     return await _intake(request, files, "resize", "chowbea-img-resize-",
                          {"mode": mode, "width": width, "height": height, "lock_aspect": lock_aspect, "percent": percent, "preset": preset})
 

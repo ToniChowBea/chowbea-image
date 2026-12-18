@@ -38,3 +38,22 @@ def test_resize_bad_mode_raises(tmp_path):
     src = _png(tmp_path / "in.png")
     with pytest.raises(ResizeError):
         resize_image(src, tmp_path / "o.png", mode="nope")
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"mode": "dimensions", "width": 0},
+        {"mode": "dimensions", "height": 0},
+        {"mode": "dimensions", "width": -10},
+        {"mode": "dimensions", "height": -4},
+        {"mode": "dimensions", "width": 0, "height": 100},
+        {"mode": "dimensions", "width": -5, "height": 100},
+        {"mode": "dimensions", "width": 100, "height": 0, "lock_aspect": False},
+        {"mode": "dimensions", "width": 100, "height": -1, "lock_aspect": False},
+    ],
+)
+def test_resize_non_positive_dimensions_raise(tmp_path, kwargs):
+    src = _png(tmp_path / "in.png")
+    with pytest.raises(ResizeError, match="Width and height must be positive."):
+        resize_image(src, tmp_path / "o.png", **kwargs)
