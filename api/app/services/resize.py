@@ -36,13 +36,16 @@ def _target_dimensions(
             raise ResizeError("Unknown size preset.")
         return target_w, max(1, round(src_h * target_w / src_w))
     if mode == "dimensions":
+        # Guard provided sizes so libvips never receives a zero or negative target.
+        if (width is not None and width <= 0) or (height is not None and height <= 0):
+            raise ResizeError("Width and height must be positive.")
         if lock_aspect:
-            if width:
+            if width is not None:
                 return width, max(1, round(src_h * width / src_w))
-            if height:
+            if height is not None:
                 return max(1, round(src_w * height / src_h)), height
             raise ResizeError("A width or height is required.")
-        if not width or not height:
+        if width is None or height is None:
             raise ResizeError("Both width and height are required when aspect is unlocked.")
         return width, height
     raise ResizeError("Unknown resize mode.")
