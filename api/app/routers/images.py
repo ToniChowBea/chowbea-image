@@ -98,7 +98,14 @@ async def _stream_to_disk(file: UploadFile, dest: Path, allowed: set[str], *, fo
 
 
 def _safe_name(filename: str | None, fallback: str) -> str:
-    return Path(filename or fallback).name or fallback
+    """Return a basename safe to store and reuse as a download or ZIP name."""
+    # Normalize Windows separators so POSIX Path.name still strips directories.
+    raw = (filename or fallback).replace("\\", "/")
+    name = Path(raw).name
+    # Empty, ".", and ".." are not usable file names.
+    if not name or name in {".", ".."}:
+        return fallback
+    return name
 
 
 async def _store_uploads(
