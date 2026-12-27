@@ -83,7 +83,8 @@ def test_tampered_token_returns_402_and_queues_nothing(client, monkeypatch):
     """An invalid HMAC on a pack request is 402 and must not enqueue a job."""
     _enable_paywall(monkeypatch)
     token = mint_token("batch")
-    tampered = token[:-2] + "ff"
+    # Flip the last two hex chars to a pair that is never the original suffix.
+    tampered = token[:-2] + ("00" if token[-2:] != "00" else "11")
     resp = client.post(
         "/img/fix",
         files=_pack_files(),
