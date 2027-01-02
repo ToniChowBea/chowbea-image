@@ -222,6 +222,25 @@ def test_convert_still_rejects_pdf(client):
     assert resp.status_code == 400
 
 
+def test_convert_rejects_mp4_ftyp(client):
+    # ISO-BMFF video shares the ftyp box with HEIF; intake must not queue it.
+    mp4 = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2" + b"\x00" * 32
+    files = {"files": ("clip.mp4", io.BytesIO(mp4), "video/mp4")}
+    resp = client.post("/img/convert", files=files, data={"target": "jpeg"})
+    assert resp.status_code == 400
+    assert client.app.state.job_queue.published == []
+
+
+def test_convert_accepts_heic_ftyp(client):
+    heic = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 32
+    files = {"files": ("photo.heic", io.BytesIO(heic), "image/heic")}
+    resp = client.post("/img/convert", files=files, data={"target": "jpeg"})
+    assert resp.status_code == 202
+    job_id = resp.json()["job_id"]
+    record = client.app.state.registry.get(job_id)
+    assert record.params["exts"] == [".heic"]
+
+
 def test_convert_accepts_real_webp(client):
     webp = pyvips.Image.black(16, 16).write_to_buffer(".webp")
     files = {"files": ("a.webp", io.BytesIO(webp), "image/webp")}

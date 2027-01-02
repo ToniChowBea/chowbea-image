@@ -52,3 +52,27 @@ def test_kind_extension_for_known_types():
     assert kind_extension("jpeg") == ".jpg"
     assert kind_extension("docx") == ".docx"
     assert kind_extension("heif") == ".heic"
+
+
+def _ftyp(major: bytes, compatible: bytes = b"") -> bytes:
+    """Minimal ISO-BMFF header: size + ftyp + major brand + compatible brands."""
+    payload = b"ftyp" + major + b"\x00\x00\x00\x00" + compatible
+    return len(payload).to_bytes(4, "big") + payload
+
+
+def test_detects_heif_and_avif_brands():
+    # Major brands used by phone HEIC/AVIF photos.
+    assert detect_kind(_ftyp(b"heic", b"mif1heic")) == "heif"
+    assert detect_kind(_ftyp(b"mif1", b"mif1heic")) == "heif"
+    assert detect_kind(_ftyp(b"avif", b"avifmif1")) == "avif"
+    # Compatible brand is enough when the major brand is generic.
+    assert detect_kind(_ftyp(b"miaf", b"miafheic")) == "heif"
+
+
+def test_unknown_ftyp_brands_are_not_heif():
+    # MP4, QuickTime, and M4A share the ftyp box but are not images.
+    assert detect_kind(_ftyp(b"isom", b"isomiso2")) is None
+    assert detect_kind(_ftyp(b"mp41", b"mp41")) is None
+    assert detect_kind(_ftyp(b"qt  ", b"qt  ")) is None
+    assert detect_kind(_ftyp(b"M4A ", b"M4A mp42")) is None
+    assert detect_kind(_ftyp(b"XXXX", b"XXXX")) is None
