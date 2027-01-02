@@ -65,7 +65,8 @@ def detect_kind(head: bytes) -> str | None:
             return "avif"
         if any(tag in rest for tag in _HEIF_BRANDS):
             return "heif"
-        return "heif"
+        # MP4/MOV/M4A also start with ftyp; unknown brands are not images.
+        return None
     if head.startswith(b"PK"):
         return "zip"
     return None
